@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+ENV/
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+*.log
+local_settings.py
+
+# Frontend (Node/Vite)
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# My own logs
+backend.log
+frontend.log
+frontend_verbose.log
+vite_debug.log
+test.log
+test_write.txt
+backend.log
+frontend.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Project specific
+test_venv/
+ARCHITECTURE_PROOF.md # Keeping this, but usually documentation goes in. Wait, I want to keep this on Git.
