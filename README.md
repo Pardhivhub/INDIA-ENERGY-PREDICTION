@@ -1,10 +1,10 @@
-# ⚡ Bangalore Electricity Intelligence System (BEIS)
-**AI-driven Decision System & Forecasting for Karnataka Power Grid**
+# ⚡ Bharat Grid Intelligence (BGI)
+**AI-driven Decision System & Forecasting for India's Power Grid**
 
 ---
 
 ## 🏛️ Project Architecture
-The BEIS follows a modern, professional **Decoupled Architecture**, separating the intelligence engine from the user interface for maximum scalability and research-grade performance.
+The BGI follows a modern, professional **Decoupled Architecture**, separating the intelligence engine from the user interface for maximum scalability and research-grade performance.
 
 ### 🧠 Backend (Django + DRF)
 The core intelligence layer is built on **Django 4.2+** and **Django REST Framework**. It handles:
@@ -14,7 +14,7 @@ The core intelligence layer is built on **Django 4.2+** and **Django REST Framew
 
 ### 🎨 Frontend (React + Vite + Tailwind 4)
 A high-performance interactive dashboard featuring:
-- **Interactive Geocentric Mapping**: Visualizing load distribution across Bangalore zones.
+- **Interactive Geocentric Mapping**: Visualizing load distribution across all Indian states and zones.
 - **Real-time Metrics**: Live frequency and demand pulse tracking.
 - **Forecasting Sandbox**: What-if scenario simulation with temperature anomaly inputs.
 

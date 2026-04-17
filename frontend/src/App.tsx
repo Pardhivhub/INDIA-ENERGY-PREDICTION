@@ -41,9 +41,9 @@ function App() {
         <div className="p-6 border-b border-white/10">
           <div className="flex items-center gap-3 text-electric-blue mb-2">
             <Zap className="w-8 h-8" />
-            <h1 className="text-xl font-bold tracking-tight text-white">GridIntel</h1>
+            <h1 className="text-xl font-bold tracking-tight text-white">BGI</h1>
           </div>
-          <p className="text-sm text-slate-400">AI Predictions & Edge Telemetry</p>
+          <p className="text-sm text-slate-400">Bharat Grid Intelligence System</p>
         </div>
 
         <div className="p-6 flex-1 space-y-8">

@@ -2,7 +2,7 @@
 
 # Default: Start both servers (requires multiple terminals or backgrounding)
 run-all:
-	@echo "Starting BEIS Full-Stack System..."
+	@echo "Starting BGI Full-Stack System..."
 	./.venv/bin/python manage.py runserver 0.0.0.0:8000 & \
 	cd frontend && npm run dev -- --host 0.0.0.0
 
