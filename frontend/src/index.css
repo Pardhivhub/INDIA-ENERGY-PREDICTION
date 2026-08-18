@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 @theme {
   --color-electric-blue: #38bdf8;
@@ -23,4 +24,78 @@ body {
 .glass-card:hover {
   border-color: rgba(56, 189, 248, 0.4);
   box-shadow: 0 8px 24px rgba(56, 189, 248, 0.15);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.4);
+}
+
+/* Leaflet Dark Theme Overrides */
+.leaflet-container {
+  background: #0b1329 !important;
+  border-radius: 1rem;
+}
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
+}
+.leaflet-container .leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.8) !important;
+  color: #64748b !important;
+}
+.leaflet-container .leaflet-control-zoom a {
+  background: #1e293b !important;
+  color: #38bdf8 !important;
+  border-color: #334155 !important;
+}
+
+/* Zone Pulse Markers */
+.zone-pulse-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.zone-pulse-pin::after {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  animation: pinPulse 2s infinite;
+  opacity: 0.6;
+}
+
+.zone-pulse-solar::after {
+  background: rgba(251, 191, 36, 0.4);
+}
+
+.zone-pulse-wind::after {
+  background: rgba(34, 211, 238, 0.4);
+}
+
+.zone-pulse-urban::after {
+  background: rgba(239, 68, 68, 0.4);
+}
+
+.zone-pulse-hybrid::after {
+  background: rgba(52, 211, 153, 0.4);
+}
+
+@keyframes pinPulse {
+  0% { transform: scale(0.8); opacity: 0.8; }
+  100% { transform: scale(2.2); opacity: 0; }
 }
