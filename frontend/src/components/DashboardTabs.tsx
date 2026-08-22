@@ -255,6 +255,7 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
   // Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
   const [customAnalysis, setCustomAnalysis] = useState<any>(null);
   const [customCenter, setCustomCenter] = useState<[number, number] | null>(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -290,17 +291,23 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
       const timer = setTimeout(() => {
         fetch(`http://127.0.0.1:8000/grid/area-search/?q=${encodeURIComponent(searchQuery)}`)
           .then(res => res.json())
-          .then(data => { setSearchResults(data); setIsSearching(false); })
+          .then(data => {
+            setSearchResults(data);
+            setIsSearching(false);
+            if (data.length > 0) setShowDropdown(true);
+          })
           .catch(() => setIsSearching(false));
       }, 300);
       return () => clearTimeout(timer);
     } else {
       setSearchResults([]);
+      setShowDropdown(false);
     }
   }, [searchQuery]);
 
   // Handle Search Selection
   const handleSelectArea = (result: any) => {
+    setShowDropdown(false);
     setSearchResults([]);
     setSearchQuery(result.display_label);
     const newCoords: [number, number] = [result.lat, result.lon];
@@ -313,6 +320,23 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
         setSelectedZone(null);
       })
       .catch(err => console.error("Custom analysis error:", err));
+  };
+
+  // Submit Search (Enter Key or Button Click)
+  const handlePerformSearch = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!searchQuery.trim()) return;
+
+    setIsSearching(true);
+    fetch(`http://127.0.0.1:8000/grid/area-search/?q=${encodeURIComponent(searchQuery)}`)
+      .then(res => res.json())
+      .then(data => {
+        setIsSearching(false);
+        if (data && data.length > 0) {
+          handleSelectArea(data[0]);
+        }
+      })
+      .catch(() => setIsSearching(false));
   };
 
   // Re-run Live Custom Plant Simulation when Sliders change for Searched Area
@@ -345,22 +369,28 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
           </div>
         </div>
 
-        {/* Dynamic Search Input */}
-        <div className="relative">
+        {/* Dynamic Search Form */}
+        <form onSubmit={handlePerformSearch} className="relative">
           <div className="relative flex items-center">
             <Search className="w-5 h-5 text-electric-blue absolute left-4 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={() => { if (searchResults.length > 0) setShowDropdown(true); }}
               placeholder="🔍 Search ANY area, taluk, neighborhood, or landmark (e.g. Indiranagar, Marathahalli, Electronic City, Pavagada)..."
-              className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-12 pr-4 py-3 text-sm text-white font-medium placeholder-slate-500 focus:ring-2 focus:ring-electric-blue focus:border-transparent outline-none transition-all shadow-xl"
+              className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-12 pr-32 py-3 text-sm text-white font-medium placeholder-slate-500 focus:ring-2 focus:ring-electric-blue focus:border-transparent outline-none transition-all shadow-xl"
             />
-            {isSearching && <span className="absolute right-4 text-xs text-electric-blue animate-pulse font-mono">Searching satellite coordinates...</span>}
+            <button
+              type="submit"
+              className="absolute right-2 px-4 py-1.5 bg-electric-blue text-slate-950 font-bold rounded-lg text-xs hover:bg-cyan-300 transition-all cursor-pointer shadow-md flex items-center gap-1"
+            >
+              {isSearching ? <span className="animate-pulse">Searching...</span> : <>Search Area</>}
+            </button>
           </div>
 
           {/* Autocomplete Dropdown */}
-          {searchResults.length > 0 && (
+          {showDropdown && searchResults.length > 0 && (
             <div className="absolute top-full left-0 right-0 mt-2 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden divide-y divide-slate-800">
               {searchResults.map((res, idx) => (
                 <div
@@ -377,7 +407,7 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
               ))}
             </div>
           )}
-        </div>
+        </form>
       </div>
 
       <div className="grid grid-cols-3 gap-6">

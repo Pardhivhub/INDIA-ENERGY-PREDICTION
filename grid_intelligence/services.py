@@ -326,29 +326,67 @@ def fetch_live_weather_by_coords(lat: float, lon: float):
         return None
 
 def search_area_geocoding(query_str: str):
-    """Searches Open-Meteo Geocoding API for any small area / taluk / neighborhood in India."""
-    encoded_query = urllib.parse.quote(query_str)
-    url = f"https://geocoding-api.open-meteo.com/v1/search?name={encoded_query}&count=5&language=en&format=json"
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    """Searches Open-Meteo Geocoding & OpenStreetMap Nominatim API for any neighborhood, taluk, or landmark in India."""
+    parsed = []
+    seen_coords = set()
+
+    # 1. Open-Meteo Geocoding
     try:
-        response = urllib.request.urlopen(req, timeout=5).read()
+        encoded_query = urllib.parse.quote(query_str)
+        url = f"https://geocoding-api.open-meteo.com/v1/search?name={encoded_query}&count=5&language=en&format=json"
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        response = urllib.request.urlopen(req, timeout=3).read()
         data = json.loads(response)
         results = data.get('results', [])
         
-        parsed = []
         for r in results:
-            parsed.append({
-                "name": r.get('name'),
-                "state": r.get('admin1', r.get('country', '')),
-                "country": r.get('country', ''),
-                "lat": r.get('latitude'),
-                "lon": r.get('longitude'),
-                "display_label": f"{r.get('name')}, {r.get('admin1', r.get('country', ''))}"
-            })
-        return parsed
+            lat = round(r.get('latitude'), 4)
+            lon = round(r.get('longitude'), 4)
+            coord_key = (lat, lon)
+            if coord_key not in seen_coords:
+                seen_coords.add(coord_key)
+                parsed.append({
+                    "name": r.get('name'),
+                    "state": r.get('admin1', r.get('country', '')),
+                    "country": r.get('country', ''),
+                    "lat": float(r.get('latitude')),
+                    "lon": float(r.get('longitude')),
+                    "display_label": f"{r.get('name')}, {r.get('admin1', r.get('country', ''))}"
+                })
     except Exception as e:
-        print(f"Geocoding search error for '{query_str}': {e}")
-        return []
+        print(f"Open-Meteo Geocoding error for '{query_str}': {e}")
+
+    # 2. OpenStreetMap Nominatim (High resolution micro-neighborhoods in India)
+    if len(parsed) < 3:
+        try:
+            encoded_query = urllib.parse.quote(query_str)
+            nom_url = f"https://nominatim.openstreetmap.org/search?q={encoded_query}&format=json&limit=5&countrycodes=in"
+            req_nom = urllib.request.Request(nom_url, headers={'User-Agent': 'BharatGridIntelligence/2.0 (student-project)'})
+            resp_nom = urllib.request.urlopen(req_nom, timeout=4).read()
+            nom_data = json.loads(resp_nom)
+            
+            for item in nom_data:
+                lat = round(float(item['lat']), 4)
+                lon = round(float(item['lon']), 4)
+                coord_key = (lat, lon)
+                if coord_key not in seen_coords:
+                    seen_coords.add(coord_key)
+                    display_name = item.get('display_name', '')
+                    parts = display_name.split(',')
+                    short_name = parts[0]
+                    state = parts[-3].strip() if len(parts) >= 3 else "India"
+                    parsed.append({
+                        "name": short_name,
+                        "state": state,
+                        "country": "India",
+                        "lat": float(item['lat']),
+                        "lon": float(item['lon']),
+                        "display_label": f"{short_name}, {state}"
+                    })
+        except Exception as e:
+            print(f"Nominatim Geocoding error for '{query_str}': {e}")
+
+    return parsed
 
 def analyze_custom_coordinates(lat: float, lon: float, area_name: str = "Target Location"):
     """
