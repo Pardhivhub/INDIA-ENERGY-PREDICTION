@@ -370,13 +370,16 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
         </div>
 
         {/* Dynamic Search Form */}
-        <form onSubmit={handlePerformSearch} className="relative">
+        <form onSubmit={handlePerformSearch} className="relative z-[9999]">
           <div className="relative flex items-center">
             <Search className="w-5 h-5 text-electric-blue absolute left-4 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (e.target.value.trim().length >= 2) setShowDropdown(true);
+              }}
               onFocus={() => { if (searchResults.length > 0) setShowDropdown(true); }}
               placeholder="🔍 Search ANY area, taluk, neighborhood, or landmark (e.g. Indiranagar, Marathahalli, Electronic City, Pavagada)..."
               className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-12 pr-32 py-3 text-sm text-white font-medium placeholder-slate-500 focus:ring-2 focus:ring-electric-blue focus:border-transparent outline-none transition-all shadow-xl"
@@ -389,19 +392,25 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
             </button>
           </div>
 
-          {/* Autocomplete Dropdown */}
+          {/* Autocomplete Dropdown (z-[9999] so it floats OVER Leaflet map panes) */}
           {showDropdown && searchResults.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden divide-y divide-slate-800">
+            <div className="absolute top-full left-0 right-0 mt-2 bg-slate-950 border-2 border-electric-blue/50 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[9999] overflow-hidden divide-y divide-slate-800 backdrop-blur-xl">
+              <div className="p-2 bg-slate-900/80 text-[10px] font-mono text-electric-blue font-bold tracking-wider uppercase px-3.5 border-b border-slate-800">
+                📍 {searchResults.length} Matching Area Suggestions Found (Click to select)
+              </div>
               {searchResults.map((res, idx) => (
                 <div
                   key={idx}
-                  onClick={() => handleSelectArea(res)}
-                  className="p-3.5 hover:bg-slate-800/80 cursor-pointer flex items-center gap-3 transition-all text-xs"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    handleSelectArea(res);
+                  }}
+                  className="p-3.5 hover:bg-electric-blue/20 cursor-pointer flex items-center gap-3 transition-all text-xs border-l-2 border-l-transparent hover:border-l-electric-blue bg-slate-950"
                 >
                   <MapPin className="w-4 h-4 text-electric-blue flex-shrink-0" />
                   <div>
-                    <span className="font-bold text-white block">{res.name}</span>
-                    <span className="text-slate-400 text-[11px]">{res.state}, {res.country} · Coords: ({res.lat.toFixed(3)}, {res.lon.toFixed(3)})</span>
+                    <span className="font-bold text-white block text-sm">{res.display_label || res.name}</span>
+                    <span className="text-slate-400 text-[11px]">State: {res.state || 'India'} · Coords: ({res.lat.toFixed(3)}, {res.lon.toFixed(3)})</span>
                   </div>
                 </div>
               ))}
