@@ -14,7 +14,8 @@ from .services import (
     get_state_market_analysis,
     optimize_investment_portfolio,
     search_area_geocoding,
-    analyze_custom_coordinates
+    analyze_custom_coordinates,
+    simulate_custom_area_project
 )
 
 class RegionViewSet(viewsets.ModelViewSet):
@@ -125,3 +126,19 @@ def analyze_coords(request):
         
     analysis = analyze_custom_coordinates(lat, lon, name)
     return Response(analysis)
+
+@api_view(['GET'])
+def simulate_custom_area(request):
+    """Simulates a custom user-configured micro-grid plant on exact lat/lon coordinates using LIVE satellite weather."""
+    try:
+        lat = float(request.GET.get('lat', 14.1018))
+        lon = float(request.GET.get('lon', 77.2721))
+        add_solar = float(request.GET.get('add_solar_mw', 50.0))
+        add_wind = float(request.GET.get('add_wind_mw', 20.0))
+        add_bess = float(request.GET.get('add_bess_mwh', 100.0))
+        name = request.GET.get('name', 'Custom Area Project')
+    except (ValueError, TypeError):
+        return Response({"error": "Invalid lat/lon/MW parameters"}, status=400)
+
+    result = simulate_custom_area_project(lat, lon, add_solar, add_wind, add_bess, name)
+    return Response(result)

@@ -4,7 +4,7 @@ from .views import (
     RegionViewSet, DemandRecordViewSet, ForecastResultViewSet, 
     get_forecast, live_pulse, hourly_forecast, model_metrics, simulate,
     list_zones, zone_pulse, market_suitability, investment_optimizer,
-    area_search, analyze_coords
+    area_search, analyze_coords, simulate_custom_area
 )
 
 router = DefaultRouter()
@@ -29,4 +29,5 @@ urlpatterns = [
     # Dynamic Hyper-Local Area Search & Telematics
     path('area-search/', area_search, name='area_search'),
     path('analyze-coords/', analyze_coords, name='analyze_coords'),
+    path('simulate-custom-area/', simulate_custom_area, name='simulate_custom_area'),
 ]

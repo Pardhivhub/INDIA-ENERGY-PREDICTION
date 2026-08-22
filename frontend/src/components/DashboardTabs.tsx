@@ -4,7 +4,7 @@ import L from 'leaflet';
 import {
   IndianRupee, Leaf, AlertTriangle, ShieldCheck, BatteryCharging, Clock, Cpu, Layers,
   Target, DollarSign, Award, Sparkles, Sliders, Sun, Wind, Activity, Zap, CheckCircle2,
-  Thermometer, Calculator, ArrowRight, Search, MapPin
+  Thermometer, Calculator, ArrowRight, Search, MapPin, Printer, FileText, X
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip,
@@ -244,7 +244,7 @@ function ExecutiveKPICard({ title, value, sub, icon, highlight = false, risk = '
 }
 
 // =====================================================================
-// 2. HYPER-LOCAL AREA MAP & DYNAMIC SEARCH TAB
+// 2. HYPER-LOCAL AREA MAP & DYNAMIC SEARCH TAB WITH LIVE CUSTOM PLANT SIMULATOR
 // =====================================================================
 export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateCode: string }) {
   const [zones, setZones] = useState<any[]>([]);
@@ -258,6 +258,13 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
   const [customAnalysis, setCustomAnalysis] = useState<any>(null);
   const [customCenter, setCustomCenter] = useState<[number, number] | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+
+  // Custom Area Plant Simulation Sliders & State
+  const [customSolarMW, setCustomSolarMW] = useState<number>(50);
+  const [customWindMW, setCustomWindMW] = useState<number>(20);
+  const [customBessMWh, setCustomBessMWh] = useState<number>(100);
+  const [customSimResult, setCustomSimResult] = useState<any>(null);
+  const [showReportModal, setShowReportModal] = useState(false);
 
   const center = customCenter || STATE_CENTERS[stateCode] || [14.5000, 75.9000];
   const zoom = customCenter ? 11 : (stateCode === 'KA' ? 7 : 6);
@@ -276,7 +283,7 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
     }
   }, [selectedZone]);
 
-  // Handle Search Input Change
+  // Search Autocomplete Effect
   useEffect(() => {
     if (searchQuery.trim().length >= 2) {
       setIsSearching(true);
@@ -292,14 +299,13 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
     }
   }, [searchQuery]);
 
-  // Handle Selecting a Search Result
+  // Handle Search Selection
   const handleSelectArea = (result: any) => {
     setSearchResults([]);
     setSearchQuery(result.display_label);
     const newCoords: [number, number] = [result.lat, result.lon];
     setCustomCenter(newCoords);
 
-    // Fetch dynamic micro-grid analysis for searched coordinates
     fetch(`http://127.0.0.1:8000/grid/analyze-coords/?lat=${result.lat}&lon=${result.lon}&name=${encodeURIComponent(result.display_label)}`)
       .then(res => res.json())
       .then(analysisData => {
@@ -308,6 +314,16 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
       })
       .catch(err => console.error("Custom analysis error:", err));
   };
+
+  // Re-run Live Custom Plant Simulation when Sliders change for Searched Area
+  useEffect(() => {
+    if (customAnalysis && customAnalysis.lat && customAnalysis.lon) {
+      fetch(`http://127.0.0.1:8000/grid/simulate-custom-area/?lat=${customAnalysis.lat}&lon=${customAnalysis.lon}&add_solar_mw=${customSolarMW}&add_wind_mw=${customWindMW}&add_bess_mwh=${customBessMWh}&name=${encodeURIComponent(customAnalysis.area_name)}`)
+        .then(res => res.json())
+        .then(simData => setCustomSimResult(simData))
+        .catch(err => console.error("Custom simulation error:", err));
+    }
+  }, [customAnalysis, customSolarMW, customWindMW, customBessMWh]);
 
   const filteredZones = zones.filter(z => filterType === 'ALL' || z.type === filterType);
 
@@ -365,7 +381,7 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
       </div>
 
       <div className="grid grid-cols-3 gap-6">
-        <div className="col-span-2 glass-card rounded-2xl p-2 relative shadow-2xl h-[520px] overflow-hidden border border-slate-800">
+        <div className="col-span-2 glass-card rounded-2xl p-2 relative shadow-2xl h-[540px] overflow-hidden border border-slate-800">
           <MapContainer center={center} zoom={zoom} style={{ width: '100%', height: '100%', borderRadius: '1rem' }}>
             <ChangeMapView center={center} zoom={zoom} />
             <TileLayer attribution='&copy; CARTO' url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
@@ -389,7 +405,7 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
                 <Popup>
                   <div className="text-xs space-y-1">
                     <p className="font-bold text-purple-400 text-sm">📍 {customAnalysis.area_name}</p>
-                    <p className="text-slate-300">Searched Area Target</p>
+                    <p className="text-slate-300">Searched Target Location</p>
                   </div>
                 </Popup>
               </Marker>
@@ -398,20 +414,29 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
         </div>
 
         {/* SIDE INSPECTOR PANEL (SUPPORTING SEARCHED LOCATIONS OR PINNED AREAS) */}
-        <div className="glass-card rounded-2xl p-5 flex flex-col justify-between border border-slate-800 h-[520px] overflow-y-auto custom-scrollbar">
+        <div className="glass-card rounded-2xl p-5 flex flex-col justify-between border border-slate-800 h-[540px] overflow-y-auto custom-scrollbar">
           {customAnalysis ? (
-            /* DEEP SEARCHED AREA ANALYSIS */
+            /* DEEP SEARCHED AREA ANALYSIS + INTERACTIVE CUSTOM PLANT SIMULATOR */
             <div className="space-y-4">
               <div className="p-3.5 rounded-xl bg-purple-950/30 border border-purple-500/30">
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold">
-                  📍 SEARCHED AREA INSPECTOR
-                </span>
-                <h3 className="text-base font-bold text-white mt-2 leading-tight">{customAnalysis.area_name}</h3>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold">
+                    📍 SEARCHED AREA INSPECTOR
+                  </span>
+                  <button
+                    onClick={() => setShowReportModal(true)}
+                    className="flex items-center gap-1 text-[11px] font-bold bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 px-2.5 py-1 rounded-lg border border-emerald-500/40 transition-all cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Export Report
+                  </button>
+                </div>
+                <h3 className="text-base font-bold text-white leading-tight">{customAnalysis.area_name}</h3>
                 <p className="text-xs text-slate-400 mt-1">Live satellite telematics & micro-grid feasibility for coordinates ({customAnalysis.lat.toFixed(3)}, {customAnalysis.lon.toFixed(3)}).</p>
               </div>
 
+              {/* LIVE TELEMATICS SUMMARY */}
               <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2 text-xs">
-                <span className="text-xs font-semibold text-slate-300 block mb-1">Live Telematics</span>
+                <span className="text-xs font-semibold text-slate-300 block mb-1">Live Satellite Weather</span>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <div className="bg-slate-800/40 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Temp</span><span className="font-bold text-white">{customAnalysis.telemetry.temperature_c}°C</span></div>
                   <div className="bg-slate-800/40 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">GHI Radiation</span><span className="font-bold text-amber-400">{customAnalysis.telemetry.solar_ghi_wm2} W/m²</span></div>
@@ -420,29 +445,49 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2 text-xs">
-                <span className="text-xs font-semibold text-slate-300 block">Area Suitability Scores</span>
+              {/* INTERACTIVE CUSTOM PLANT SIMULATOR SLIDERS */}
+              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-electric-blue/40 space-y-3 text-xs">
                 <div className="flex justify-between items-center">
-                  <span className="text-amber-400 font-medium">☀️ Solar Score</span>
-                  <span className="font-mono font-bold text-amber-400 text-sm">{customAnalysis.suitability.solar_score} / 100</span>
+                  <span className="font-bold text-electric-blue flex items-center gap-1.5">⚡ Deploy Custom Plant Here</span>
+                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">LIVE RE-SIMULATION</span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-cyan-400 font-medium">🌬️ Wind Score</span>
-                  <span className="font-mono font-bold text-cyan-400 text-sm">{customAnalysis.suitability.wind_score} / 100</span>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px]"><span className="text-amber-400 font-semibold">Solar MW</span><span className="font-mono font-bold text-white">+{customSolarMW} MW</span></div>
+                  <input type="range" min="0" max="500" step="10" value={customSolarMW} onChange={(e) => setCustomSolarMW(Number(e.target.value))} className="w-full accent-amber-400 cursor-pointer h-1.5" />
                 </div>
-                <div className="pt-2 border-t border-white/5 flex justify-between items-center">
-                  <span className="text-slate-300 font-semibold">Recommendation</span>
-                  <span className="font-bold text-emerald-400 text-right">{customAnalysis.suitability.recommendation}</span>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px]"><span className="text-cyan-400 font-semibold">Wind MW</span><span className="font-mono font-bold text-white">+{customWindMW} MW</span></div>
+                  <input type="range" min="0" max="300" step="10" value={customWindMW} onChange={(e) => setCustomWindMW(Number(e.target.value))} className="w-full accent-cyan-400 cursor-pointer h-1.5" />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px]"><span className="text-emerald-400 font-semibold">Battery Storage (BESS)</span><span className="font-mono font-bold text-white">+{customBessMWh} MWh</span></div>
+                  <input type="range" min="0" max="500" step="25" value={customBessMWh} onChange={(e) => setCustomBessMWh(Number(e.target.value))} className="w-full accent-emerald-400 cursor-pointer h-1.5" />
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/20 space-y-2 text-xs">
-                <span className="text-xs font-bold text-emerald-400 block">💡 10 MW Pilot Feasibility Impact</span>
-                <div className="flex justify-between"><span className="text-slate-400">Est. CAPEX</span><span className="font-bold text-white">₹{customAnalysis.pilot_10mw_impact.capex_estimate_cr} Cr</span></div>
-                <div className="flex justify-between"><span className="text-slate-400">Annual Savings</span><span className="font-bold text-emerald-400">+₹{customAnalysis.pilot_10mw_impact.annual_savings_cr} Cr/yr</span></div>
-                <div className="flex justify-between"><span className="text-slate-400">CO₂ Displaced</span><span className="font-bold text-white">{customAnalysis.pilot_10mw_impact.annual_co2_offset_tons.toLocaleString()} Tons/yr</span></div>
-                <div className="flex justify-between"><span className="text-slate-400">Payback Period</span><span className="font-bold text-amber-400">{customAnalysis.pilot_10mw_impact.payback_years} Years</span></div>
-              </div>
+              {/* CUSTOM SIMULATION FINANCIAL & IMPACT RESULT */}
+              {customSimResult && customSimResult.financials && (
+                <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/30 space-y-2 text-xs">
+                  <span className="font-bold text-emerald-400 block">📊 Simulated Plant Feasibility Impact</span>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="bg-slate-900/60 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Total CAPEX</span><span className="font-bold text-white">₹{customSimResult.financials.total_capex_cr} Cr</span></div>
+                    <div className="bg-slate-900/60 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Daily Savings</span><span className="font-bold text-emerald-400">+₹{customSimResult.financials.daily_savings_lakhs} L/day</span></div>
+                    <div className="bg-slate-900/60 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">CO₂ Displaced</span><span className="font-bold text-white">{customSimResult.environmental.annual_co2_offset_tons.toLocaleString()} T/yr</span></div>
+                    <div className="bg-slate-900/60 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Payback Period</span><span className="font-bold text-amber-400">{customSimResult.financials.payback_years} Years</span></div>
+                  </div>
+                </div>
+              )}
+
+              {/* AI NATURAL LANGUAGE REASONING SYNTHESIS */}
+              {customSimResult && customSimResult.ai_reasoning && (
+                <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1 text-xs">
+                  <span className="text-[11px] font-bold text-cyan-400 flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> AI Diagnostic Reasoning Synthesis</span>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{customSimResult.ai_reasoning}</p>
+                </div>
+              )}
             </div>
           ) : selectedZone ? (
             /* PINNED AREA INSPECTOR */
@@ -476,6 +521,103 @@ export function ZoneMapTab({ stateName, stateCode }: { stateName: string; stateC
           <div className="p-3 rounded-xl bg-slate-900/40 text-[11px] text-slate-500 text-center border border-white/5 mt-4">Coordinates: {customAnalysis ? `${customAnalysis.lat.toFixed(4)}, ${customAnalysis.lon.toFixed(4)}` : selectedZone ? `${selectedZone.lat}, ${selectedZone.lon}` : '—'}</div>
         </div>
       </div>
+
+      {/* 24-HOUR HOURLY SIMULATION CHART FOR SEARCHED AREA */}
+      {customSimResult && customSimResult.timeline_24h && (
+        <div className="glass-card rounded-2xl p-5 space-y-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2"><Clock className="w-4 h-4 text-electric-blue" /> 24-Hour Projected Generation & Battery Dispatch ({customAnalysis.area_name})</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Live Open-Meteo satellite weather projected for custom plant deployment (+{customSolarMW}MW Solar, +{customWindMW}MW Wind, +{customBessMWh}MWh BESS).</p>
+            </div>
+            <div className="flex items-center gap-4 text-xs font-semibold">
+              <span className="text-amber-400 flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-400 inline-block"/> Solar MW</span>
+              <span className="text-cyan-400 flex items-center gap-1"><span className="w-3 h-3 rounded bg-cyan-400 inline-block"/> Wind MW</span>
+              <span className="text-rose-400 flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-400 inline-block"/> Deficit MW</span>
+            </div>
+          </div>
+
+          <div className="h-[260px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={customSimResult.timeline_24h} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="customSolarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#fbbf24" stopOpacity={0.5}/><stop offset="95%" stopColor="#fbbf24" stopOpacity={0}/></linearGradient>
+                  <linearGradient id="customWindGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#22d3ee" stopOpacity={0.5}/><stop offset="95%" stopColor="#22d3ee" stopOpacity={0}/></linearGradient>
+                  <linearGradient id="customDeficitGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/><stop offset="95%" stopColor="#ef4444" stopOpacity={0}/></linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                <XAxis dataKey="hour" stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} />
+                <RechartsTooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '8px', fontSize: '11px' }} />
+                <Area type="monotone" name="Solar MW" dataKey="solar_mw" stroke="#fbbf24" strokeWidth={2} fillOpacity={1} fill="url(#customSolarGrad)" />
+                <Area type="monotone" name="Wind MW" dataKey="wind_mw" stroke="#22d3ee" strokeWidth={2} fillOpacity={1} fill="url(#customWindGrad)" />
+                <Area type="monotone" name="Net Grid Deficit" dataKey="net_deficit_mw" stroke="#ef4444" strokeWidth={2} fillOpacity={1} fill="url(#customDeficitGrad)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      {/* PRINTABLE EXECUTIVE FEASIBILITY REPORT MODAL */}
+      {showReportModal && customAnalysis && customSimResult && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-6 shadow-2xl text-slate-200">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-4">
+              <div>
+                <span className="text-[10px] font-mono bg-electric-blue/20 text-electric-blue px-2.5 py-0.5 rounded border border-electric-blue/30 font-bold uppercase">OFFICIAL FEASIBILITY AUDIT REPORT</span>
+                <h2 className="text-xl font-bold text-white mt-1">Bharat Grid Intelligence (BGI v2.0)</h2>
+                <p className="text-xs text-slate-400">Target Area: {customAnalysis.area_name} · Coords: ({customAnalysis.lat.toFixed(4)}, {customAnalysis.lon.toFixed(4)})</p>
+              </div>
+              <button onClick={() => setShowReportModal(false)} className="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <span className="font-bold text-amber-400 block">1. Live Satellite Telematics Snapshot</span>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Ambient Temp</span><span className="font-bold text-white text-sm">{customSimResult.telemetry_summary.avg_temp_c}°C</span></div>
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">GHI Radiation</span><span className="font-bold text-amber-400 text-sm">{customSimResult.telemetry_summary.avg_ghi_wm2} W/m²</span></div>
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Wind Speed (120m)</span><span className="font-bold text-cyan-400 text-sm">{customSimResult.telemetry_summary.avg_wind_kmh} km/h</span></div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <span className="font-bold text-electric-blue block">2. Deployed Plant Configuration & CAPEX</span>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Solar Capacity</span><span className="font-bold text-amber-400">{customSolarMW} MW</span></div>
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Wind Capacity</span><span className="font-bold text-cyan-400">{customWindMW} MW</span></div>
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">BESS Storage</span><span className="font-bold text-emerald-400">{customBessMWh} MWh</span></div>
+                </div>
+                <div className="pt-2 flex justify-between border-t border-slate-800"><span className="text-slate-400">Total Estimated Infrastructure CAPEX:</span><span className="font-bold text-white font-mono">₹{customSimResult.financials.total_capex_cr} Cr</span></div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 space-y-2">
+                <span className="font-bold text-emerald-400 block">3. Financial Return & CO₂ Offset Projections</span>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Daily Savings</span><span className="font-bold text-emerald-400 text-sm">+₹{customSimResult.financials.daily_savings_lakhs} L/day</span></div>
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Annual CO₂ Offset</span><span className="font-bold text-white text-sm">{customSimResult.environmental.annual_co2_offset_tons.toLocaleString()} T/yr</span></div>
+                  <div className="bg-slate-900 p-2 rounded-lg"><span className="text-slate-400 block text-[10px]">Payback Period</span><span className="font-bold text-amber-400 text-sm">{customSimResult.financials.payback_years} Years</span></div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                <span className="font-bold text-cyan-400 block">4. AI Grid Diagnostic Synthesis</span>
+                <p className="text-slate-300 leading-relaxed">{customSimResult.ai_reasoning}</p>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center border-t border-slate-800 pt-4">
+              <span className="text-[10px] text-slate-500 font-mono">Generated by Bharat Grid Intelligence (BGI v2.0) AI Engine</span>
+              <button
+                onClick={() => window.print()}
+                className="flex items-center gap-2 bg-electric-blue text-slate-950 font-bold px-4 py-2 rounded-xl text-xs hover:bg-cyan-300 transition-all cursor-pointer"
+              >
+                <Printer className="w-4 h-4" /> Print / Save PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-4 gap-4">
         {filteredZones.map(zone => (

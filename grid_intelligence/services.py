@@ -2,6 +2,7 @@ import os
 import joblib
 import json
 import urllib.request
+import urllib.parse
 import pandas as pd
 import numpy as np
 from datetime import datetime
@@ -430,6 +431,150 @@ def analyze_custom_coordinates(lat: float, lon: float, area_name: str = "Target 
         }
     }
 
+def simulate_custom_area_project(lat: float, lon: float, add_solar_mw: float = 50.0, add_wind_mw: float = 20.0, add_bess_mwh: float = 100.0, area_name: str = "Custom Area"):
+    """
+    Fetches LIVE satellite weather for ANY searched (lat, lon) and simulates a custom user-deployed
+    micro-grid project (Solar MW + Wind MW + BESS MWh) with 24-hour hour-by-hour power curves and AI Reasoning.
+    """
+    hourly = fetch_live_weather_by_coords(lat, lon)
+    if hourly is None or hourly.empty:
+        return {"error": f"Unable to fetch live satellite data for {area_name}"}
+
+    # CAPEX & Tariff Constants
+    CAPEX_SOLAR_CR_PER_MW = 0.45
+    CAPEX_WIND_CR_PER_MW = 0.65
+    CAPEX_BESS_CR_PER_MWH = 0.85
+    THERMAL_TARIFF = 4.50
+    RENEWABLE_TARIFF = 2.40
+    PEAK_THERMAL_TARIFF = 8.50
+    CO2_FACTOR = 0.82
+
+    total_capex_cr = round(add_solar_mw * CAPEX_SOLAR_CR_PER_MW + add_wind_mw * CAPEX_WIND_CR_PER_MW + add_bess_mwh * CAPEX_BESS_CR_PER_MWH, 2)
+
+    # 24-Hour Timeline Generation using Live Weather
+    timeline_24h = []
+    total_solar_kwh_24h = 0.0
+    total_wind_kwh_24h = 0.0
+    total_bess_discharged_mwh = 0.0
+    
+    max_bess_power_mw = add_bess_mwh / 4.0 if add_bess_mwh > 0 else 0.0
+    current_soc_mwh = add_bess_mwh * 0.20
+
+    avg_area_demand_mw = max(10.0, (add_solar_mw * 0.20 + add_wind_mw * 0.30 + 15.0))
+
+    rows = hourly.head(24)
+    for i, (_, row) in enumerate(rows.iterrows()):
+        dt = pd.to_datetime(row['time'])
+        hour_label = dt.strftime('%H:00')
+        hour_num = dt.hour
+
+        ghi = float(row['shortwave_radiation'])
+        temp = float(row['temperature_2m'])
+        wind_speed_120m = float(row['windspeed_120m'])
+
+        # Solar output calculation
+        temp_derating = 1 - 0.004 * max(0, temp - 25)
+        solar_cf = (ghi / 1000) * temp_derating * 0.80
+        solar_mw = add_solar_mw * max(0, solar_cf)
+
+        # Wind output calculation
+        wind_ms = wind_speed_120m / 3.6
+        if wind_ms < 3.0: wind_cf = 0.0
+        elif wind_ms < 12.0: wind_cf = min(((wind_ms - 3.0) / 9.0)**3 * 0.45, 0.45)
+        else: wind_cf = 0.45
+        wind_mw = add_wind_mw * wind_cf
+
+        total_solar_kwh_24h += solar_mw * 1000
+        total_wind_kwh_24h += wind_mw * 1000
+
+        # Estimated local demand curve
+        diurnal_mult = 1.0 + 0.35 * np.sin((hour_num - 6) * np.pi / 12)
+        demand_mw = avg_area_demand_mw * max(0.6, diurnal_mult)
+
+        re_gen_mw = solar_mw + wind_mw
+        net_deficit_mw = demand_mw - re_gen_mw
+
+        # BESS charging/discharging logic
+        bess_action = "IDLE"
+        bess_mw = 0.0
+        if add_bess_mwh > 0:
+            if (10 <= hour_num <= 15 and solar_mw > demand_mw * 0.4) or net_deficit_mw < 0:
+                charge_possible = min(max_bess_power_mw, add_bess_mwh - current_soc_mwh)
+                if charge_possible > 1.0:
+                    bess_action = "CHARGING"
+                    bess_mw = -round(charge_possible, 1)
+                    current_soc_mwh += charge_possible * 0.92
+            elif 18 <= hour_num <= 21 and net_deficit_mw > 0 and current_soc_mwh > 5.0:
+                discharge_possible = min(max_bess_power_mw, net_deficit_mw, current_soc_mwh)
+                if discharge_possible > 1.0:
+                    bess_action = "DISCHARGING"
+                    bess_mw = round(discharge_possible, 1)
+                    current_soc_mwh -= discharge_possible
+                    total_bess_discharged_mwh += discharge_possible
+
+        current_soc_mwh = min(max(0, current_soc_mwh), add_bess_mwh)
+        soc_pct = round((current_soc_mwh / add_bess_mwh) * 100, 1) if add_bess_mwh > 0 else 0.0
+
+        timeline_24h.append({
+            "hour": hour_label,
+            "demand_mw": round(demand_mw, 1),
+            "solar_mw": round(solar_mw, 1),
+            "wind_mw": round(wind_mw, 1),
+            "re_total_mw": round(re_gen_mw, 1),
+            "net_deficit_mw": round(max(0, net_deficit_mw), 1),
+            "bess_mw": bess_mw,
+            "bess_action": bess_action,
+            "bess_soc_pct": soc_pct
+        })
+
+    # Annual Projections
+    annual_re_kwh = (total_solar_kwh_24h + total_wind_kwh_24h) * 365
+    annual_fuel_savings_cr = round(annual_re_kwh * (THERMAL_TARIFF - RENEWABLE_TARIFF) / 1e7, 2)
+    annual_bess_arbitrage_cr = round((total_bess_discharged_mwh * 365 * 1000 * (PEAK_THERMAL_TARIFF - RENEWABLE_TARIFF)) / 1e7, 2)
+    total_annual_savings_cr = round(annual_fuel_savings_cr + annual_bess_arbitrage_cr, 2)
+    daily_savings_lakhs = round((total_annual_savings_cr * 100) / 365, 2)
+
+    annual_co2_offset_tons = int(annual_re_kwh * CO2_FACTOR / 1000)
+    payback_years = round(total_capex_cr / total_annual_savings_cr, 1) if total_annual_savings_cr > 0 else 0.0
+
+    # AI Natural Language Reasoning Synthesis
+    avg_ghi = float(rows['shortwave_radiation'].mean())
+    avg_temp = float(rows['temperature_2m'].mean())
+    avg_wind = float(rows['windspeed_120m'].mean())
+
+    ai_reasoning = (
+        f"AI Grid Diagnostic for {area_name}: Live satellite telematics show an average GHI of {avg_ghi:.0f} W/m² "
+        f"and 120m wind speed of {avg_wind:.1f} km/h at ambient temperature {avg_temp:.1f}°C. "
+    )
+    if add_solar_mw > 0 and avg_ghi > 400:
+        ai_reasoning += f"Solar radiation yields strong daytime capacity factor. "
+    if add_wind_mw > 0 and avg_wind > 20:
+        ai_reasoning += f"High wind speeds deliver valuable evening power. "
+    if add_bess_mwh > 0:
+        ai_reasoning += f"Deploying {add_bess_mwh} MWh BESS captures peak solar surplus to displace expensive ₹8.50/kWh peak thermal power during 18:00-21:00. "
+    
+    ai_reasoning += f"Project yields ₹{daily_savings_lakhs} Lakhs/day in fiscal savings with a payback period of {payback_years} years."
+
+    return {
+        "area_name": area_name,
+        "lat": lat, "lon": lon,
+        "inputs": {"solar_mw": add_solar_mw, "wind_mw": add_wind_mw, "bess_mwh": add_bess_mwh},
+        "financials": {
+            "total_capex_cr": total_capex_cr,
+            "daily_savings_lakhs": daily_savings_lakhs,
+            "annual_savings_cr": total_annual_savings_cr,
+            "payback_years": payback_years
+        },
+        "environmental": {"annual_co2_offset_tons": annual_co2_offset_tons},
+        "telemetry_summary": {
+            "avg_ghi_wm2": round(avg_ghi, 1),
+            "avg_temp_c": round(avg_temp, 1),
+            "avg_wind_kmh": round(avg_wind, 1)
+        },
+        "ai_reasoning": ai_reasoning,
+        "timeline_24h": timeline_24h
+    }
+
 # =====================================================================
 # 3. WEATHER & ML DATA INGESTION
 # =====================================================================
@@ -547,8 +692,8 @@ def get_zone_live_pulse(zone_id):
         
     current_hour_str = now.strftime('%Y-%m-%dT%H:00')
     try:
-        current_data = hourly[hourly['time'] >= current_hour_str].iloc[0]
-    except IndexError:
+        current_data = hourly[hourly['time'] >= pd.to_datetime(current_hour_str)].iloc[0]
+    except (IndexError, KeyError, TypeError, NameError):
         current_data = hourly.iloc[-1]
         
     ghi_wm2 = current_data['shortwave_radiation']
