@@ -326,11 +326,60 @@ def fetch_live_weather_by_coords(lat: float, lon: float):
         return None
 
 def search_area_geocoding(query_str: str):
-    """Searches Open-Meteo Geocoding & OpenStreetMap Nominatim API for any neighborhood, taluk, or landmark in India."""
+    """
+    Searches for ANY village, PIN code, neighborhood, landmark, or lat/lon coordinates in India & globally.
+    """
+    query_str = query_str.strip()
     parsed = []
     seen_coords = set()
 
-    # 1. Open-Meteo Geocoding
+    # 0. Check if query is direct Lat, Lon coordinates (e.g. "12.97, 77.59" or "14.1 77.2")
+    try:
+        parts = query_str.replace(',', ' ').split()
+        if len(parts) == 2:
+            plat, plon = float(parts[0]), float(parts[1])
+            if -90 <= plat <= 90 and -180 <= plon <= 180:
+                return [{
+                    "name": f"Location ({plat:.3f}, {plon:.3f})",
+                    "state": "Custom Coords",
+                    "country": "India",
+                    "lat": plat,
+                    "lon": plon,
+                    "display_label": f"Coordinates ({plat:.3f}, {plon:.3f})"
+                }]
+    except (ValueError, TypeError):
+        pass
+
+    # 1. Primary: OpenStreetMap Nominatim (Finds PIN codes, villages, streets, landmarks)
+    try:
+        encoded_query = urllib.parse.quote(query_str)
+        nom_url = f"https://nominatim.openstreetmap.org/search?q={encoded_query}&format=json&limit=5"
+        req_nom = urllib.request.Request(nom_url, headers={'User-Agent': 'BharatGridIntelligence/2.0 (student-project)'})
+        resp_nom = urllib.request.urlopen(req_nom, timeout=4).read()
+        nom_data = json.loads(resp_nom)
+        
+        for item in nom_data:
+            lat = round(float(item['lat']), 4)
+            lon = round(float(item['lon']), 4)
+            coord_key = (lat, lon)
+            if coord_key not in seen_coords:
+                seen_coords.add(coord_key)
+                display_name = item.get('display_name', '')
+                name_parts = [p.strip() for p in display_name.split(',')]
+                short_name = name_parts[0]
+                region = name_parts[-2] if len(name_parts) >= 2 else "India"
+                parsed.append({
+                    "name": short_name,
+                    "state": region,
+                    "country": "India",
+                    "lat": float(item['lat']),
+                    "lon": float(item['lon']),
+                    "display_label": f"{short_name}, {region}"
+                })
+    except Exception as e:
+        print(f"Nominatim Geocoding error for '{query_str}': {e}")
+
+    # 2. Secondary: Open-Meteo Geocoding
     try:
         encoded_query = urllib.parse.quote(query_str)
         url = f"https://geocoding-api.open-meteo.com/v1/search?name={encoded_query}&count=5&language=en&format=json"
@@ -355,36 +404,6 @@ def search_area_geocoding(query_str: str):
                 })
     except Exception as e:
         print(f"Open-Meteo Geocoding error for '{query_str}': {e}")
-
-    # 2. OpenStreetMap Nominatim (High resolution micro-neighborhoods in India)
-    if len(parsed) < 3:
-        try:
-            encoded_query = urllib.parse.quote(query_str)
-            nom_url = f"https://nominatim.openstreetmap.org/search?q={encoded_query}&format=json&limit=5&countrycodes=in"
-            req_nom = urllib.request.Request(nom_url, headers={'User-Agent': 'BharatGridIntelligence/2.0 (student-project)'})
-            resp_nom = urllib.request.urlopen(req_nom, timeout=4).read()
-            nom_data = json.loads(resp_nom)
-            
-            for item in nom_data:
-                lat = round(float(item['lat']), 4)
-                lon = round(float(item['lon']), 4)
-                coord_key = (lat, lon)
-                if coord_key not in seen_coords:
-                    seen_coords.add(coord_key)
-                    display_name = item.get('display_name', '')
-                    parts = display_name.split(',')
-                    short_name = parts[0]
-                    state = parts[-3].strip() if len(parts) >= 3 else "India"
-                    parsed.append({
-                        "name": short_name,
-                        "state": state,
-                        "country": "India",
-                        "lat": float(item['lat']),
-                        "lon": float(item['lon']),
-                        "display_label": f"{short_name}, {state}"
-                    })
-        except Exception as e:
-            print(f"Nominatim Geocoding error for '{query_str}': {e}")
 
     return parsed
 
