@@ -17,6 +17,12 @@ from .services import (
     analyze_custom_coordinates,
     simulate_custom_area_project
 )
+from family_expense.services import (
+    parse_sms_with_ai,
+    record_transaction,
+    get_family_analytics,
+    get_n8n_workflow_template
+)
 
 class RegionViewSet(viewsets.ModelViewSet):
     queryset = Region.objects.all()
@@ -142,3 +148,28 @@ def simulate_custom_area(request):
 
     result = simulate_custom_area_project(lat, lon, add_solar, add_wind, add_bess, name)
     return Response(result)
+
+# =====================================================================
+# FAMILY EXPENSE & AI BUDGET PLANNER API ENDPOINTS
+# =====================================================================
+@api_view(['GET'])
+def family_expense_analytics(request):
+    """Returns complete family expense analytics, member breakdown, category spend, and AI recommendations."""
+    return Response(get_family_analytics())
+
+@api_view(['POST'])
+def family_expense_webhook(request):
+    """Webhook endpoint receiving raw SMS / payment notifications from family phones or simulator."""
+    raw_sms = request.data.get('raw_sms', '')
+    member_id = request.data.get('member_id', 'YOU')
+    if not raw_sms:
+        return Response({"error": "raw_sms payload required"}, status=400)
+
+    parsed = parse_sms_with_ai(raw_sms, member_id)
+    recorded = record_transaction(parsed)
+    return Response(recorded)
+
+@api_view(['GET'])
+def family_expense_n8n_export(request):
+    """Returns official ready-to-import n8n Workflow JSON."""
+    return Response(get_n8n_workflow_template())

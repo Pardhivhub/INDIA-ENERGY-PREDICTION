@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Cpu, Zap, Settings, LayoutDashboard, MapPin, Target, Sliders } from 'lucide-react';
+import { Activity, Cpu, Zap, Settings, LayoutDashboard, MapPin, Target, Sliders, Wallet, Layers } from 'lucide-react';
 import {
   ExecutiveOverviewTab,
   ZoneMapTab,
@@ -8,6 +8,7 @@ import {
   LiveMonitorTab,
   ModelDiagnosticsTab
 } from './components/DashboardTabs';
+import { FamilyExpenseApp } from './components/FamilyExpenseApp';
 
 const STATES: Record<string, string> = {
   'KA': 'Karnataka',
@@ -18,8 +19,10 @@ const STATES: Record<string, string> = {
 };
 
 type Tab = 'executive' | 'map' | 'market' | 'simulator' | 'monitor' | 'audit';
+type ProjectMode = 'grid' | 'family_expense';
 
 function App() {
+  const [projectMode, setProjectMode] = useState<ProjectMode>('family_expense'); // Default to new Family Expense AI App
   const [selectedState, setSelectedState] = useState('KA');
   const [activeTab, setActiveTab] = useState<Tab>('executive');
 
@@ -39,78 +42,119 @@ function App() {
       <aside className="w-72 glass-card m-4 rounded-2xl flex flex-col shadow-2xl z-10">
         <div className="p-6 border-b border-white/10">
           <div className="flex items-center gap-3 text-electric-blue mb-1">
-            <Zap className="w-8 h-8" />
-            <h1 className="text-xl font-bold tracking-tight text-white">BGI v2.0</h1>
+            <Zap className="w-8 h-8 text-cyan-400" />
+            <h1 className="text-xl font-bold tracking-tight text-white">AI Studio</h1>
           </div>
-          <p className="text-xs text-slate-400 leading-snug">Bharat Grid Intelligence<br />Micro-Zone Decision Engine</p>
+          <p className="text-xs text-slate-400 leading-snug">Multi-Domain AI & Automation Engine</p>
         </div>
 
         <div className="p-5 flex-1 space-y-6 overflow-y-auto custom-scrollbar">
+          
+          {/* PROJECT MODE SELECTOR */}
           <div className="space-y-2">
             <h2 className="text-xs font-semibold text-slate-400 flex items-center gap-2 uppercase tracking-wider">
-              <Settings className="w-3.5 h-3.5" /> Target Region
+              <Layers className="w-3.5 h-3.5 text-cyan-400" /> Active AI Suite
             </h2>
-            <div className="space-y-1">
-              <label className="text-xs text-slate-500 uppercase font-semibold">Target State</label>
-              <select
-                value={selectedState}
-                onChange={(e) => setSelectedState(e.target.value)}
-                className="w-full bg-slate-800/80 border border-slate-700 rounded-lg p-2.5 text-sm font-semibold text-white focus:ring-2 focus:ring-electric-blue focus:border-transparent outline-none transition-all cursor-pointer"
+            <div className="space-y-1 bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
+              <button
+                onClick={() => setProjectMode('family_expense')}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+                  projectMode === 'family_expense'
+                    ? 'bg-cyan-400 text-slate-950 shadow-md'
+                    : 'text-slate-400 hover:text-white'
+                }`}
               >
-                {Object.entries(STATES).map(([code, name]) => (
-                  <option key={code} value={code}>{name}</option>
-                ))}
-              </select>
+                <Wallet className="w-4 h-4" /> Family Expense AI (n8n)
+              </button>
+              <button
+                onClick={() => setProjectMode('grid')}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+                  projectMode === 'grid'
+                    ? 'bg-amber-400 text-slate-950 shadow-md'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Zap className="w-4 h-4" /> Bharat Grid Intelligence
+              </button>
             </div>
           </div>
 
-          <nav className="space-y-1">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all text-left ${
-                  activeTab === tab.id
-                    ? 'bg-electric-blue/20 text-electric-blue border border-electric-blue/40 shadow-lg'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                {tab.icon}
-                <span className="leading-tight">{tab.label}</span>
-              </button>
-            ))}
-          </nav>
+          {/* GRID DASHBOARD NAVIGATION (Visible when Grid mode active) */}
+          {projectMode === 'grid' && (
+            <>
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-slate-400 flex items-center gap-2 uppercase tracking-wider">
+                  <Settings className="w-3.5 h-3.5" /> Target Region
+                </h2>
+                <div className="space-y-1">
+                  <select
+                    value={selectedState}
+                    onChange={(e) => setSelectedState(e.target.value)}
+                    className="w-full bg-slate-800/80 border border-slate-700 rounded-lg p-2.5 text-sm font-semibold text-white focus:ring-2 focus:ring-electric-blue focus:border-transparent outline-none transition-all cursor-pointer"
+                  >
+                    {Object.entries(STATES).map(([code, name]) => (
+                      <option key={code} value={code}>{name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <nav className="space-y-1">
+                {tabs.map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all text-left ${
+                      activeTab === tab.id
+                        ? 'bg-electric-blue/20 text-electric-blue border border-electric-blue/40 shadow-lg'
+                        : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    {tab.icon}
+                    <span className="leading-tight">{tab.label}</span>
+                  </button>
+                ))}
+              </nav>
+            </>
+          )}
+
+          {/* FAMILY EXPENSE INFO (Visible when Family Expense mode active) */}
+          {projectMode === 'family_expense' && (
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3 text-xs">
+              <span className="font-bold text-cyan-400 block">📱 System Status</span>
+              <p className="text-slate-400 text-[11px] leading-relaxed">
+                Automated SMS & Email Webhook Receiver Active. Listening on port 8000.
+              </p>
+              <div className="pt-2 border-t border-slate-800 flex items-center gap-2 text-[10px] text-emerald-400 font-mono">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
+                SQLite Local Storage Synced
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="p-4 border-t border-white/10 bg-slate-900/40 rounded-b-2xl">
-          <p className="text-[11px] text-slate-500 text-center">
-            Micro-Zone Weather Telematics<br />Open-Meteo + XGBoost/LGBM
+          <p className="text-[11px] text-slate-500 text-center font-mono">
+            Antigravity Multi-Agent Suite<br />v2.4 Production Engine
           </p>
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col p-4 pl-0 h-screen overflow-hidden">
-        <header className="glass-card mb-4 rounded-2xl px-6 py-4 shadow-lg flex justify-between items-center">
-          <div>
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
-              {tabs.find(t => t.id === activeTab)?.label}
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">{STATES[selectedState]} · Micro-Grid Real-Time Intelligence</p>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-mono bg-slate-900/60 px-3 py-1.5 rounded-xl border border-slate-800 text-emerald-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-            LIVE TELEMETRY ACTIVE
-          </div>
-        </header>
-
-        <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar pb-8">
-          {activeTab === 'executive' && <ExecutiveOverviewTab stateName={STATES[selectedState]} stateCode={selectedState} />}
-          {activeTab === 'map' && <ZoneMapTab stateName={STATES[selectedState]} stateCode={selectedState} />}
-          {activeTab === 'market' && <MarketSuitabilityTab stateName={STATES[selectedState]} stateCode={selectedState} />}
-          {activeTab === 'simulator' && <ExpansionSimulatorTab stateName={STATES[selectedState]} stateCode={selectedState} />}
-          {activeTab === 'monitor' && <LiveMonitorTab stateName={STATES[selectedState]} stateCode={selectedState} />}
-          {activeTab === 'audit' && <ModelDiagnosticsTab stateName={STATES[selectedState]} stateCode={selectedState} />}
+        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
+          {projectMode === 'family_expense' ? (
+            <FamilyExpenseApp />
+          ) : (
+            <>
+              {activeTab === 'executive' && <ExecutiveOverviewTab stateName={STATES[selectedState]} stateCode={selectedState} />}
+              {activeTab === 'map' && <ZoneMapTab stateName={STATES[selectedState]} stateCode={selectedState} />}
+              {activeTab === 'market' && <MarketSuitabilityTab stateName={STATES[selectedState]} stateCode={selectedState} />}
+              {activeTab === 'simulator' && <ExpansionSimulatorTab stateName={STATES[selectedState]} stateCode={selectedState} />}
+              {activeTab === 'monitor' && <LiveMonitorTab stateName={STATES[selectedState]} stateCode={selectedState} />}
+              {activeTab === 'audit' && <ModelDiagnosticsTab stateName={STATES[selectedState]} stateCode={selectedState} />}
+            </>
+          )}
         </div>
       </main>
     </div>

@@ -4,7 +4,8 @@ from .views import (
     RegionViewSet, DemandRecordViewSet, ForecastResultViewSet, 
     get_forecast, live_pulse, hourly_forecast, model_metrics, simulate,
     list_zones, zone_pulse, market_suitability, investment_optimizer,
-    area_search, analyze_coords, simulate_custom_area
+    area_search, analyze_coords, simulate_custom_area,
+    family_expense_analytics, family_expense_webhook, family_expense_n8n_export
 )
 
 router = DefaultRouter()
@@ -30,4 +31,9 @@ urlpatterns = [
     path('area-search/', area_search, name='area_search'),
     path('analyze-coords/', analyze_coords, name='analyze_coords'),
     path('simulate-custom-area/', simulate_custom_area, name='simulate_custom_area'),
+
+    # Family Expense & AI Budget Planner Endpoints
+    path('family-expense/analytics/', family_expense_analytics, name='family_expense_analytics'),
+    path('family-expense/webhook/', family_expense_webhook, name='family_expense_webhook'),
+    path('family-expense/n8n-export/', family_expense_n8n_export, name='family_expense_n8n_export'),
 ]
